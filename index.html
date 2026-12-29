@@ -83,10 +83,16 @@
   <template id="szablon-cwiczenia">
     <div class="karta cwiczenie">
       <div class="cwiczenie-gora">
-        <label class="pole-nazwy">
-          Ćwiczenie
-          <input type="text" class="nazwa" placeholder="np. Przysiad" maxlength="80">
-        </label>
+        <div class="pole-nazwy">
+          <!-- Atrybuty "role" i "aria-..." opisują listę czytnikom ekranu -->
+          <label>
+            Ćwiczenie
+            <input type="text" class="nazwa" placeholder="np. Przysiad" maxlength="80"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false">
+          </label>
+          <!-- Tutaj app.js wstawia pasujące nazwy z historii -->
+          <ul class="propozycje" role="listbox" aria-label="Ćwiczenia z historii" hidden></ul>
+        </div>
         <button type="button" class="przycisk-usun usun-cwiczenie">Usuń</button>
       </div>
 

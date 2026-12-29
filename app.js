@@ -173,8 +173,10 @@ function dodajCwiczenie() {
   const karta = kopia.querySelector(".cwiczenie");
 
   // Ustalamy, co ma się stać po użyciu elementów tej karty
-  karta.querySelector(".nazwa").addEventListener("input", () => {
-    pokazPodpowiedz(karta);
+  przygotujPoleNazwy(karta);
+  // Od pierwszej ręcznej zmiany serie są "Twoje" i nie zmienią się same
+  karta.querySelector(".lista-serii").addEventListener("input", () => {
+    delete karta.dataset.serieAutomatyczne;
   });
   karta.querySelector(".przycisk-wstaw").addEventListener("click", () => {
     wstawOstatnieSerie(karta);
@@ -205,6 +207,8 @@ function dodajSerie(karta, ciezar = "", powtorzenia = "") {
   wiersz.querySelector(".powtorzenia").value = powtorzenia;
 
   wiersz.querySelector(".usun-serie").addEventListener("click", () => {
+    obsluzZmianeNazwy(karta); // Najpierw dopasowujemy serie do nowej nazwy
+    delete karta.dataset.serieAutomatyczne;
     wiersz.remove();
     // Ćwiczenie zawsze ma przynajmniej jedną serię
     if (karta.querySelectorAll(".seria").length === 0) {
@@ -221,6 +225,9 @@ function dodajSerie(karta, ciezar = "", powtorzenia = "") {
 
 // Obsługuje przycisk "Dodaj serię": kopiuje wartości z ostatniej serii.
 function dodajKolejnaSerie(karta) {
+  obsluzZmianeNazwy(karta); // Najpierw dopasowujemy serie do nowej nazwy
+  delete karta.dataset.serieAutomatyczne;
+
   const serie = karta.querySelectorAll(".seria");
   const ostatnia = serie[serie.length - 1];
 
@@ -245,9 +252,17 @@ function ponumerujSerie(karta) {
    6. PODPOWIEDZI Z POPRZEDNICH TRENINGÓW
    ========================================================== */
 
-// Ujednolica nazwę, żeby "Przysiad" i " przysiad " znaczyły to samo.
+// Ujednolica nazwę, żeby "Ławka", " ławka " i "lawka" znaczyły to samo.
 function uproscNazwe(nazwa) {
-  return nazwa.trim().replace(/\s+/g, " ").toLowerCase();
+  return nazwa
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase()
+    .replace(/ł/g, "l")
+    // normalize rozdziela np. "ó" na "o" i kreskę, a replace usuwa kreski i ogonki.
+    // Litera "ł" tak się nie rozdziela, dlatego zamieniamy ją osobno.
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 // Szuka ostatniego treningu z tym ćwiczeniem.
@@ -285,18 +300,224 @@ function wstawOstatnieSerie(karta) {
     return;
   }
 
-  // Pytamy o zgodę, jeśli w seriach jest już coś wpisane
-  const polaSerii = [...karta.querySelectorAll(".seria input")];
-  const cosWpisano = polaSerii.some((pole) => pole.value.trim() !== "");
-  if (cosWpisano && !confirm("Zastąpić wpisane serie seriami z ostatniego treningu?")) {
+  // Pytamy o zgodę, jeśli w seriach jest coś wpisanego ręcznie
+  if (
+    !czyMoznaZastapicSerie(karta) &&
+    !confirm("Zastąpić wpisane serie seriami z ostatniego treningu?")
+  ) {
     return;
   }
 
-  karta.querySelector(".lista-serii").replaceChildren(); // Usuwa obecne serie
-  for (const seria of ostatnie.serie) {
-    dodajSerie(karta, liczbaPoPolsku(seria.ciezar), seria.powtorzenia);
+  zastapSerie(karta, ostatnie.serie);
+  delete karta.dataset.serieAutomatyczne; // To Twój wybór, więc go chronimy
+  zapiszSzkic();
+}
+
+// Wstawia podane serie w miejsce obecnych. Istniejące wiersze wypełnia
+// ponownie zamiast tworzyć je od nowa, żeby kursor nie zniknął z pola.
+function zastapSerie(karta, serie) {
+  const lista = karta.querySelector(".lista-serii");
+  const wiersze = [...lista.children];
+  const aktywne = document.activeElement;
+  const kursorWSeriach = lista.contains(aktywne) && aktywne.tagName === "INPUT";
+
+  serie.forEach((seria, indeks) => {
+    const wiersz = wiersze[indeks] ?? dodajSerie(karta);
+    wiersz.querySelector(".ciezar").value = liczbaPoPolsku(seria.ciezar);
+    wiersz.querySelector(".powtorzenia").value = seria.powtorzenia;
+    wiersz.querySelectorAll("input").forEach((pole) => pole.removeAttribute("aria-invalid"));
+  });
+
+  // Usuwamy wiersze, których jest za dużo
+  wiersze.slice(serie.length).forEach((wiersz) => wiersz.remove());
+  ponumerujSerie(karta);
+
+  if (kursorWSeriach) {
+    // Zaznaczamy wartość, więc pisanie od razu ją zastąpi
+    const pole = aktywne.isConnected ? aktywne : lista.querySelector(".ciezar");
+    pole.focus();
+    pole.select();
+  }
+}
+
+/*
+  AUTOMATYCZNE WSTAWIANIE SERII
+  Na karcie ćwiczenia zapisujemy dwie notatki (dataset):
+  - serieAutomatyczne: serie wstawiła aplikacja i nikt ich nie zmienił,
+  - sprawdzonaNazwa: nazwa, dla której serie są już dopasowane.
+*/
+
+// Serie wolno zastąpić, gdy są puste albo nadal takie, jak wstawiła aplikacja.
+function czyMoznaZastapicSerie(karta) {
+  const pola = [...karta.querySelectorAll(".seria input")];
+  const wszystkiePuste = pola.every((pole) => pole.value.trim() === "");
+  return wszystkiePuste || karta.dataset.serieAutomatyczne === "tak";
+}
+
+// Dopasowuje serie do nazwy ćwiczenia. Zwraca true, gdy wstawiła serie.
+// czyWybrano oznacza, że nazwę wybrano z listy.
+function obsluzZmianeNazwy(karta, czyWybrano = false) {
+  const nazwa = uproscNazwe(karta.querySelector(".nazwa").value);
+  const bezZmian = nazwa === karta.dataset.sprawdzonaNazwa && !czyWybrano;
+
+  // isConnected sprawdza, czy karty nie usunięto w międzyczasie
+  if (!karta.isConnected || nazwa === "" || bezZmian) {
+    return false;
+  }
+  karta.dataset.sprawdzonaNazwa = nazwa;
+
+  if (!czyMoznaZastapicSerie(karta)) {
+    return false;
+  }
+
+  const ostatnie = znajdzOstatnie(nazwa);
+  if (ostatnie) {
+    zastapSerie(karta, ostatnie.serie);
+    karta.dataset.serieAutomatyczne = "tak";
+  } else {
+    // Nowe ćwiczenie: serie z poprzedniego już nie pasują
+    zastapSerie(karta, [{ ciezar: "", powtorzenia: "" }]);
+    delete karta.dataset.serieAutomatyczne;
   }
   zapiszSzkic();
+  return ostatnie !== null;
+}
+
+/*
+  LISTA NAZW POD POLEM ĆWICZENIA
+*/
+const MAKS_PROPOZYCJI = 6;
+let licznikList = 0; // Każda lista dostaje własny numer
+let przyciskMyszyWcisniety = false; // Dotknięcie ekranu też wysyła te zdarzenia
+
+document.addEventListener("mousedown", () => { przyciskMyszyWcisniety = true; }, true);
+document.addEventListener("mouseup", () => { przyciskMyszyWcisniety = false; }, true);
+
+// Zwraca pasujące nazwy z historii, od ostatnio używanych.
+function znajdzPropozycje(tekst) {
+  const szukane = uproscNazwe(tekst);
+  if (szukane === "") {
+    return [];
+  }
+
+  // Map przechowuje pary: uproszczona nazwa -> nazwa do pokazania.
+  // Każdą uproszczoną nazwę dodajemy raz, więc nie ma powtórzeń.
+  const znalezione = new Map();
+  for (const trening of treningiOdNajnowszego()) {
+    for (const { nazwa } of trening.cwiczenia) {
+      const uproszczona = uproscNazwe(nazwa);
+      if (uproszczona.includes(szukane) && !znalezione.has(uproszczona)) {
+        znalezione.set(uproszczona, nazwa);
+      }
+    }
+  }
+  return [...znalezione.values()].slice(0, MAKS_PROPOZYCJI);
+}
+
+// Podłącza listę propozycji i obsługę klawiatury do pola nazwy.
+function przygotujPoleNazwy(karta) {
+  const pole = karta.querySelector(".nazwa");
+  const lista = karta.querySelector(".propozycje");
+
+  licznikList += 1;
+  lista.id = `propozycje-${licznikList}`;
+  pole.setAttribute("aria-controls", lista.id);
+
+  function zamknijListe() {
+    lista.hidden = true;
+    lista.replaceChildren();
+    pole.setAttribute("aria-expanded", "false");
+    pole.removeAttribute("aria-activedescendant");
+  }
+
+  function otworzListe() {
+    zamknijListe();
+    znajdzPropozycje(pole.value).forEach((nazwa, indeks) => {
+      const pozycja = utworzElement("li", "propozycja", nazwa);
+      pozycja.id = `${lista.id}-${indeks}`;
+      pozycja.setAttribute("role", "option");
+      pozycja.setAttribute("aria-selected", "false");
+      pozycja.addEventListener("click", () => {
+        wybierzNazwe(nazwa);
+        pole.blur(); // Na telefonie chowa klawiaturę i odsłania serie
+      });
+      lista.append(pozycja);
+    });
+
+    lista.hidden = lista.children.length === 0;
+    pole.setAttribute("aria-expanded", String(!lista.hidden));
+  }
+
+  function wybierzNazwe(nazwa) {
+    pole.value = nazwa;
+    zamknijListe();
+    pokazPodpowiedz(karta);
+    obsluzZmianeNazwy(karta, true);
+    zapiszSzkic();
+  }
+
+  // Przesuwa zaznaczenie: krok 1 w dół, krok -1 w górę.
+  function przesunZaznaczenie(krok) {
+    const pozycje = [...lista.children];
+    const obecna = pozycje.findIndex((p) => p.getAttribute("aria-selected") === "true");
+    let nowa = obecna + krok;
+
+    // Za końcem wracamy na początek, a przed początkiem na koniec
+    if (nowa >= pozycje.length) {
+      nowa = 0;
+    } else if (nowa < 0) {
+      nowa = pozycje.length - 1;
+    }
+
+    pozycje.forEach((p, indeks) => p.setAttribute("aria-selected", String(indeks === nowa)));
+    pole.setAttribute("aria-activedescendant", pozycje[nowa].id);
+    pozycje[nowa].scrollIntoView({ block: "nearest" });
+  }
+
+  pole.addEventListener("input", () => {
+    pokazPodpowiedz(karta);
+    otworzListe();
+  });
+
+  pole.addEventListener("keydown", (zdarzenie) => {
+    if (zdarzenie.key === "ArrowDown" || zdarzenie.key === "ArrowUp") {
+      if (lista.hidden) {
+        otworzListe();
+      }
+      if (!lista.hidden) {
+        zdarzenie.preventDefault(); // Kursor w polu zostaje na miejscu
+        przesunZaznaczenie(zdarzenie.key === "ArrowDown" ? 1 : -1);
+      }
+    } else if (zdarzenie.key === "Enter") {
+      const zaznaczona = lista.querySelector('[aria-selected="true"]');
+      if (zaznaczona) {
+        wybierzNazwe(zaznaczona.textContent);
+      } else {
+        zamknijListe();
+      }
+    } else if (zdarzenie.key === "Escape") {
+      zamknijListe();
+    }
+  });
+
+  // Bez tego naciśnięcie listy zabrałoby kursor z pola i zamknęło ją przed wyborem
+  lista.addEventListener("mousedown", (zdarzenie) => zdarzenie.preventDefault());
+
+  // "blur" oznacza wyjście z pola, także przez dotknięcie obok
+  pole.addEventListener("blur", () => {
+    zamknijListe();
+    if (przyciskMyszyWcisniety) {
+      // Wstawione serie przesuwają stronę. Czekamy na koniec kliknięcia,
+      // żeby przycisk nie uciekł spod palca lub myszy.
+      document.addEventListener(
+        "mouseup",
+        () => setTimeout(() => obsluzZmianeNazwy(karta), 0),
+        { once: true }
+      );
+    } else {
+      obsluzZmianeNazwy(karta);
+    }
+  });
 }
 
 
@@ -379,6 +600,16 @@ function obsluzZapis(zdarzenie) {
   // Domyślnie przeglądarka przeładowałaby stronę. Wyłączamy to.
   zdarzenie.preventDefault();
   ukryjBledy();
+
+  // Kliknięcie "Zapisz" zaraz po wpisaniu nazwy może dopiero wstawić serie.
+  // Nie zapisujemy ich od razu, żebyś mógł je najpierw zobaczyć.
+  const wstawiono = [...listaCwiczen.children].map((karta) => obsluzZmianeNazwy(karta));
+  if (wstawiono.includes(true)) {
+    bladFormularza.textContent =
+      "Wstawiono serie z ostatniego treningu. Sprawdź je i zapisz trening ponownie.";
+    bladFormularza.hidden = false;
+    return;
+  }
 
   const { trening, bledy } = odczytajFormularz();
 
@@ -518,6 +749,8 @@ function przywrocSzkic() {
   for (const cwiczenie of szkic.cwiczenia) {
     const karta = dodajCwiczenie();
     karta.querySelector(".nazwa").value = cwiczenie.nazwa;
+    // Ta nazwa jest już sprawdzona, więc serie ze szkicu zostaną bez zmian
+    karta.dataset.sprawdzonaNazwa = uproscNazwe(cwiczenie.nazwa);
 
     // Nowa karta ma jedną pustą serię. Zastępujemy ją seriami ze szkicu.
     karta.querySelector(".lista-serii").replaceChildren();
