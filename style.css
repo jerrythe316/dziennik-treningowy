@@ -1,0 +1,362 @@
+/* ==========================================================
+   1. ZMIENNE
+   Kolory zapisane w jednym miejscu. Zmień np. --akcent,
+   a zmieni się kolor w całej aplikacji.
+   ========================================================== */
+:root {
+  --tlo: #f3f5f3;
+  --karta: #ffffff;
+  --tekst: #1c2620;
+  --tekst-slabszy: #5b675f;
+  --ramka: #d5dcd7;
+  --akcent: #1f6b45;
+  --akcent-ciemny: #17523a;
+  --akcent-jasny: #e6f1ea;
+  --blad: #b3261e;
+  --blad-jasny: #fceeed;
+  --zaokraglenie: 12px;
+}
+
+/* ==========================================================
+   2. USTAWIENIA OGÓLNE
+   ========================================================== */
+
+/* Szerokość elementu obejmuje też jego ramkę i odstęp wewnętrzny */
+* {
+  box-sizing: border-box;
+}
+
+/* Atrybut "hidden" ma zawsze ukrywać element */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--tlo);
+  color: var(--tekst);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Treść jest wyśrodkowana i nie szersza niż 680 pikseli */
+.naglowek,
+main {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+main {
+  padding-bottom: 48px;
+}
+
+h1 {
+  margin: 32px 0 16px;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 24px 0 12px;
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+/* ==========================================================
+   3. ZAKŁADKI
+   ========================================================== */
+.zakladki {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--ramka);
+}
+
+.zakladka {
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--tekst-slabszy);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.zakladka:hover {
+  color: var(--tekst);
+}
+
+/* app.js oznacza otwartą zakładkę atrybutem aria-current */
+.zakladka[aria-current="page"] {
+  border-bottom-color: var(--akcent);
+  color: var(--akcent);
+}
+
+/* ==========================================================
+   4. KARTY I POLA FORMULARZA
+   ========================================================== */
+.karta {
+  margin-bottom: 16px;
+  padding: 20px;
+  border: 1px solid var(--ramka);
+  border-radius: var(--zaokraglenie);
+  background: var(--karta);
+}
+
+label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #89958d;
+  border-radius: 8px;
+  background: var(--karta);
+  color: var(--tekst);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+label input,
+label + input {
+  margin-top: 6px;
+}
+
+input[type="date"] {
+  max-width: 220px;
+}
+
+/* Wyraźna obwódka pokazuje, który element jest teraz aktywny */
+input:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--akcent);
+  outline-offset: 2px;
+}
+
+/* Pole z błędem (atrybut ustawia app.js) */
+input[aria-invalid="true"] {
+  border-color: var(--blad);
+  background: var(--blad-jasny);
+}
+
+/* ==========================================================
+   5. ĆWICZENIA I SERIE
+   ========================================================== */
+.cwiczenie-gora {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pole-nazwy {
+  flex: 1; /* pole nazwy zajmuje całe wolne miejsce */
+}
+
+/* Siatka: numer | ciężar | powtórzenia | przycisk usuwania */
+.wiersz-serii {
+  display: grid;
+  grid-template-columns: 40px 1fr 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.opisy-kolumn {
+  margin-top: 16px;
+  color: var(--tekst-slabszy);
+  font-size: 0.85rem;
+}
+
+.numer-serii {
+  font-weight: 600;
+  text-align: center;
+}
+
+.podpowiedz {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--akcent-jasny);
+  font-size: 0.9rem;
+}
+
+.podpowiedz-tekst {
+  margin: 0;
+}
+
+/* ==========================================================
+   6. PRZYCISKI
+   ========================================================== */
+.przycisk {
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.przycisk-glowny {
+  background: var(--akcent);
+  color: #ffffff;
+}
+
+.przycisk-glowny:hover {
+  background: var(--akcent-ciemny);
+}
+
+.przycisk-drugorzedny {
+  border-color: var(--ramka);
+  background: var(--karta);
+  color: var(--tekst);
+}
+
+.przycisk-drugorzedny:hover {
+  border-color: var(--tekst-slabszy);
+}
+
+.przycisk-dodaj {
+  width: 100%;
+  border: 1px dashed var(--akcent);
+  background: transparent;
+  color: var(--akcent);
+}
+
+.przycisk-dodaj:hover {
+  background: var(--akcent-jasny);
+}
+
+.przycisk-tekstowy,
+.przycisk-wstaw,
+.przycisk-usun {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--akcent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.przycisk-tekstowy {
+  margin-top: 8px;
+}
+
+.przycisk-tekstowy:hover {
+  background: var(--akcent-jasny);
+}
+
+.przycisk-wstaw {
+  padding: 4px 0;
+  text-decoration: underline;
+}
+
+.przycisk-usun {
+  color: var(--tekst-slabszy);
+}
+
+.przycisk-usun:hover {
+  background: var(--blad-jasny);
+  color: var(--blad);
+}
+
+.akcje {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+/* ==========================================================
+   7. KOMUNIKATY
+   ========================================================== */
+.komunikat,
+.blad {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+}
+
+.komunikat {
+  background: var(--akcent-jasny);
+  color: var(--akcent-ciemny);
+}
+
+.blad {
+  background: var(--blad-jasny);
+  color: var(--blad);
+}
+
+/* ==========================================================
+   8. HISTORIA
+   ========================================================== */
+.trening-gora {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.podsumowanie {
+  margin: 0;
+  color: var(--tekst-slabszy);
+  font-size: 0.9rem;
+}
+
+.trening-cwiczenie {
+  margin-top: 14px;
+}
+
+.trening-cwiczenie p {
+  margin: 0;
+  overflow-wrap: anywhere; /* bardzo długa nazwa nie wyjdzie poza kartę */
+}
+
+.trening-nazwa {
+  font-weight: 600;
+}
+
+.pusta-historia {
+  color: var(--tekst-slabszy);
+}
+
+/* ==========================================================
+   9. MAŁE EKRANY
+   Te zasady działają tylko przy szerokości do 480 pikseli.
+   ========================================================== */
+@media (max-width: 480px) {
+  h1 {
+    margin-top: 20px;
+    font-size: 1.5rem;
+  }
+
+  .karta {
+    padding: 16px;
+  }
+
+  /* Przyciski jeden pod drugim, "Zapisz" na górze */
+  .akcje {
+    flex-direction: column-reverse;
+  }
+}

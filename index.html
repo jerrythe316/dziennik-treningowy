@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <!-- Dzięki tej linii strona dopasowuje się do szerokości telefonu -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dziennik treningowy</title>
+
+  <link rel="stylesheet" href="style.css">
+  <!-- "defer" oznacza: uruchom skrypt dopiero po wczytaniu całej strony -->
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+  <header class="naglowek">
+    <h1>Dziennik treningowy</h1>
+
+    <nav class="zakladki" aria-label="Widoki aplikacji">
+      <button type="button" class="zakladka" id="zakladka-nowy">Nowy trening</button>
+      <button type="button" class="zakladka" id="zakladka-historia">Historia</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Krótkie komunikaty, np. "Trening zapisany" -->
+    <p id="komunikat" class="komunikat" role="status" hidden></p>
+
+    <!-- WIDOK 1: formularz nowego treningu -->
+    <section id="widok-nowy">
+      <h2>Nowy trening</h2>
+
+      <!-- "novalidate" wyłącza dymki przeglądarki, bo dane sprawdza app.js -->
+      <form id="formularz" novalidate autocomplete="off">
+        <div class="karta">
+          <label for="data-treningu">Data treningu</label>
+          <input type="date" id="data-treningu">
+        </div>
+
+        <!-- Tutaj app.js wstawia karty ćwiczeń -->
+        <div id="lista-cwiczen"></div>
+
+        <button type="button" id="dodaj-cwiczenie" class="przycisk przycisk-dodaj">
+          + Dodaj ćwiczenie
+        </button>
+
+        <p id="blad-formularza" class="blad" role="alert" hidden></p>
+
+        <div class="akcje">
+          <button type="button" id="wyczysc-formularz" class="przycisk przycisk-drugorzedny">
+            Wyczyść formularz
+          </button>
+          <button type="submit" class="przycisk przycisk-glowny">Zapisz trening</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- WIDOK 2: historia treningów (na początku ukryta) -->
+    <section id="widok-historia" hidden>
+      <h2>Historia</h2>
+      <!-- Tutaj app.js wstawia zapisane treningi -->
+      <div id="lista-treningow"></div>
+    </section>
+  </main>
+
+  <!--
+    SZABLONY
+    Zawartość znacznika <template> nie jest widoczna na stronie.
+    To wzór, który app.js kopiuje przy dodawaniu ćwiczenia lub serii.
+  -->
+  <template id="szablon-cwiczenia">
+    <div class="karta cwiczenie">
+      <div class="cwiczenie-gora">
+        <label class="pole-nazwy">
+          Ćwiczenie
+          <input type="text" class="nazwa" placeholder="np. Przysiad" maxlength="80">
+        </label>
+        <button type="button" class="przycisk-usun usun-cwiczenie">Usuń</button>
+      </div>
+
+      <!-- Podpowiedź z ostatniego treningu, w którym było to ćwiczenie -->
+      <div class="podpowiedz" hidden>
+        <p class="podpowiedz-tekst"></p>
+        <button type="button" class="przycisk-wstaw">Wstaw te serie</button>
+      </div>
+
+      <div class="wiersz-serii opisy-kolumn" aria-hidden="true">
+        <span>Seria</span>
+        <span>Ciężar (kg)</span>
+        <span>Powtórzenia</span>
+        <span></span>
+      </div>
+      <div class="lista-serii"></div>
+
+      <button type="button" class="przycisk-tekstowy dodaj-serie">+ Dodaj serię</button>
+    </div>
+  </template>
+
+  <template id="szablon-serii">
+    <div class="wiersz-serii seria">
+      <span class="numer-serii"></span>
+      <!-- "inputmode" wybiera odpowiednią klawiaturę na telefonie -->
+      <input type="text" class="ciezar" inputmode="decimal" placeholder="0" aria-label="Ciężar w kilogramach">
+      <input type="text" class="powtorzenia" inputmode="numeric" placeholder="0" aria-label="Liczba powtórzeń">
+      <button type="button" class="przycisk-usun usun-serie" aria-label="Usuń serię">✕</button>
+    </div>
+  </template>
+
+</body>
+</html>
