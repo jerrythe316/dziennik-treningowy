@@ -57,6 +57,19 @@
     <!-- WIDOK 2: historia treningów (na początku ukryta) -->
     <section id="widok-historia" hidden>
       <h2>Historia</h2>
+
+      <!-- Kopia zapasowa: przyciski są widoczne także przy pustej historii -->
+      <div class="kopia">
+        <button type="button" id="pobierz-kopie" class="przycisk przycisk-drugorzedny">
+          Pobierz kopię
+        </button>
+        <button type="button" id="wczytaj-kopie" class="przycisk przycisk-drugorzedny">
+          Wczytaj kopię
+        </button>
+        <!-- Ukryte pole wyboru pliku. Otwiera je przycisk "Wczytaj kopię". -->
+        <input type="file" id="plik-kopii" accept=".json,application/json" hidden>
+      </div>
+
       <!-- Tutaj app.js wstawia zapisane treningi -->
       <div id="lista-treningow"></div>
     </section>

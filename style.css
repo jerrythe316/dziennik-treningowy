@@ -303,6 +303,7 @@ input[aria-invalid="true"] {
   color: var(--akcent-ciemny);
 }
 
+.komunikat-blad,
 .blad {
   background: var(--blad-jasny);
   color: var(--blad);
@@ -311,6 +312,18 @@ input[aria-invalid="true"] {
 /* ==========================================================
    8. HISTORIA
    ========================================================== */
+.kopia {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* Oba przyciski mają tę samą szerokość, więc łatwo trafić w nie palcem */
+.kopia .przycisk {
+  flex: 1;
+  padding: 10px 12px;
+}
+
 .trening-gora {
   display: flex;
   align-items: flex-start;

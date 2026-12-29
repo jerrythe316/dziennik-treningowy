@@ -15,6 +15,7 @@ const poleDaty = document.getElementById("data-treningu");
 const listaCwiczen = document.getElementById("lista-cwiczen");
 const bladFormularza = document.getElementById("blad-formularza");
 const listaTreningow = document.getElementById("lista-treningow");
+const polePliku = document.getElementById("plik-kopii");
 
 const szablonCwiczenia = document.getElementById("szablon-cwiczenia");
 const szablonSerii = document.getElementById("szablon-serii");
@@ -133,8 +134,10 @@ function utworzElement(znacznik, klasa, tekst = "") {
   return element;
 }
 
-function pokazKomunikat(tekst) {
+// Drugi argument jest opcjonalny: true oznacza czerwony komunikat o błędzie.
+function pokazKomunikat(tekst, czyBlad = false) {
   komunikat.textContent = tekst;
+  komunikat.classList.toggle("komunikat-blad", czyBlad);
   komunikat.hidden = false;
 }
 
@@ -611,7 +614,159 @@ function usunTrening(id, data) {
 
 
 /* ==========================================================
-   10. START APLIKACJI
+   10. KOPIA ZAPASOWA
+   Kopia to plik JSON z numerem wersji i listą treningów.
+   Jeśli kiedyś zmienimy budowę pliku, zwiększymy numer wersji,
+   a aplikacja będzie wiedziała, jak odczytać dany plik.
+   ========================================================== */
+const WERSJA_KOPII = 1;
+
+// Obsługuje przycisk "Pobierz kopię".
+function pobierzKopie() {
+  const treningi = wczytajTreningi();
+  const kopia = { wersja: WERSJA_KOPII, treningi };
+
+  // Blob to plik w pamięci. Liczba 2 dodaje wcięcia, żeby był czytelny.
+  const plik = new Blob([JSON.stringify(kopia, null, 2)], { type: "application/json" });
+  const adres = URL.createObjectURL(plik);
+
+  // Plik pobiera się przez link, więc tworzymy go i sami "klikamy"
+  const link = document.createElement("a");
+  link.href = adres;
+  link.download = `dziennik-${dzisiejszaData()}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+
+  // Po minucie zwalniamy pamięć. Do tego czasu pobieranie zdąży się zacząć.
+  setTimeout(() => URL.revokeObjectURL(adres), 60000);
+
+  pokazKomunikat(
+    `Przygotowano kopię: ${odmien(treningi.length, "trening", "treningi", "treningów")}.`
+  );
+}
+
+// Sprawdza, czy tekst jest prawdziwą datą, np. odrzuca "2026-02-30".
+function czyDataPoprawna(tekst) {
+  if (typeof tekst !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(tekst)) {
+    return false;
+  }
+  const data = new Date(`${tekst}T00:00:00Z`);
+  // Nieistniejący dzień daje błędną datę albo przeskakuje na inny dzień
+  return !Number.isNaN(data.getTime()) && data.toISOString().startsWith(tekst);
+}
+
+// Poniższe funkcje pilnują tych samych zasad co formularz.
+function czySeriaPoprawna(seria) {
+  return (
+    Number.isFinite(seria?.ciezar) &&
+    seria.ciezar >= 0 &&
+    seria.ciezar < 10000 &&
+    Number.isInteger(seria.powtorzenia) &&
+    seria.powtorzenia >= 1 &&
+    seria.powtorzenia < 10000
+  );
+}
+
+function czyCwiczeniePoprawne(cwiczenie) {
+  return (
+    typeof cwiczenie?.nazwa === "string" &&
+    cwiczenie.nazwa.trim() !== "" &&
+    Array.isArray(cwiczenie.serie) &&
+    cwiczenie.serie.length > 0 &&
+    cwiczenie.serie.every(czySeriaPoprawna)
+  );
+}
+
+function czyTreningPoprawny(trening) {
+  return (
+    typeof trening?.id === "string" &&
+    trening.id !== "" &&
+    czyDataPoprawna(trening.data) &&
+    Array.isArray(trening.cwiczenia) &&
+    trening.cwiczenia.length > 0 &&
+    trening.cwiczenia.every(czyCwiczeniePoprawne)
+  );
+}
+
+// Zamienia treść pliku na listę treningów.
+// "throw" przerywa pracę i przekazuje treść błędu do wczytajKopie.
+function odczytajKopie(tekst) {
+  let kopia;
+  try {
+    kopia = JSON.parse(tekst);
+  } catch (blad) {
+    throw new Error("To nie jest poprawny plik JSON.");
+  }
+
+  if (!Number.isInteger(kopia?.wersja) || !Array.isArray(kopia.treningi)) {
+    throw new Error("To nie jest kopia z dziennika treningowego.");
+  }
+  if (kopia.wersja !== WERSJA_KOPII) {
+    throw new Error(`Ta aplikacja nie obsługuje wersji ${kopia.wersja} pliku kopii.`);
+  }
+
+  // findIndex zwraca miejsce pierwszego błędnego treningu albo -1
+  const bledny = kopia.treningi.findIndex((trening) => !czyTreningPoprawny(trening));
+  if (bledny !== -1) {
+    throw new Error(`Trening nr ${bledny + 1} w pliku zawiera błędne dane.`);
+  }
+  return kopia.treningi;
+}
+
+// Obsługuje wybrany plik: najpierw sprawdza całość, dopiero potem zapisuje.
+// "async" i "await" pozwalają poczekać na odczyt pliku bez blokowania strony.
+async function wczytajKopie() {
+  const plik = polePliku.files[0];
+  if (!plik) {
+    return; // Zamknięto okno bez wybrania pliku
+  }
+
+  let zPliku;
+  try {
+    zPliku = odczytajKopie(await plik.text());
+  } catch (blad) {
+    pokazKomunikat(`Nie wczytano kopii. ${blad.message} Twoje dane się nie zmieniły.`, true);
+    return;
+  } finally {
+    // "finally" działa zawsze. Czyścimy pole, żeby dało się
+    // ponownie wybrać ten sam plik.
+    polePliku.value = "";
+  }
+
+  const treningi = wczytajTreningi();
+  // Set to zbiór, w którym szybko sprawdzimy, czy dane id już jest
+  const znaneId = new Set(treningi.map((trening) => trening.id));
+  let dodane = 0;
+
+  for (const trening of zPliku) {
+    if (!znaneId.has(trening.id)) {
+      znaneId.add(trening.id);
+      treningi.push(trening);
+      dodane += 1;
+    }
+  }
+
+  if (dodane > 0 && !zapiszTreningi(treningi)) {
+    pokazKomunikat(
+      "Nie udało się zapisać treningów z kopii. Pamięć przeglądarki jest pełna lub zablokowana. " +
+        "Twoje dane się nie zmieniły.",
+      true
+    );
+    return;
+  }
+
+  wyswietlHistorie();
+  const pominiete = zPliku.length - dodane;
+  pokazKomunikat(
+    `Dodano: ${odmien(dodane, "trening", "treningi", "treningów")}. ` +
+      `Pominięto: ${odmien(pominiete, "trening", "treningi", "treningów")}.`
+  );
+}
+
+
+/* ==========================================================
+   11. START APLIKACJI
    Łączymy przyciski z funkcjami i przygotowujemy formularz.
    ========================================================== */
 zakladkaNowy.addEventListener("click", () => {
@@ -620,6 +775,10 @@ zakladkaNowy.addEventListener("click", () => {
   [...listaCwiczen.children].forEach(pokazPodpowiedz);
 });
 zakladkaHistoria.addEventListener("click", () => pokazWidok("historia"));
+
+document.getElementById("pobierz-kopie").addEventListener("click", pobierzKopie);
+document.getElementById("wczytaj-kopie").addEventListener("click", () => polePliku.click());
+polePliku.addEventListener("change", wczytajKopie);
 
 document.getElementById("dodaj-cwiczenie").addEventListener("click", () => {
   dodajCwiczenie().querySelector(".nazwa").focus();
