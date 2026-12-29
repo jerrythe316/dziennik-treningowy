@@ -14,6 +14,10 @@ const formularz = document.getElementById("formularz");
 const poleDaty = document.getElementById("data-treningu");
 const listaCwiczen = document.getElementById("lista-cwiczen");
 const bladFormularza = document.getElementById("blad-formularza");
+const tytulFormularza = document.getElementById("tytul-formularza");
+const przyciskZapisz = document.getElementById("zapisz-formularz");
+const przyciskWyczysc = document.getElementById("wyczysc-formularz");
+const przyciskAnuluj = document.getElementById("anuluj-edycje");
 const listaTreningow = document.getElementById("lista-treningow");
 const polePliku = document.getElementById("plik-kopii");
 
@@ -145,16 +149,18 @@ function pokazKomunikat(tekst, czyBlad = false) {
 /* ==========================================================
    4. ZAKŁADKI
    ========================================================== */
+// Widoki: "nowy", "historia" i "edycja" (ten sam formularz, ale z zakładki Historia).
 function pokazWidok(nazwa) {
   const czyHistoria = nazwa === "historia";
+  const zZakladkiNowy = nazwa === "nowy";
 
   widokNowy.hidden = czyHistoria;
   widokHistoria.hidden = !czyHistoria;
   komunikat.hidden = true;
 
   // Oznaczamy otwartą zakładkę, a style.css ją wyróżnia
-  zakladkaNowy.setAttribute("aria-current", czyHistoria ? "false" : "page");
-  zakladkaHistoria.setAttribute("aria-current", czyHistoria ? "page" : "false");
+  zakladkaNowy.setAttribute("aria-current", zZakladkiNowy ? "page" : "false");
+  zakladkaHistoria.setAttribute("aria-current", zZakladkiNowy ? "false" : "page");
 
   if (czyHistoria) {
     wyswietlHistorie();
@@ -271,6 +277,10 @@ function znajdzOstatnie(nazwa) {
   const szukana = uproscNazwe(nazwa);
 
   for (const trening of treningiOdNajnowszego()) {
+    if (trening.id === edytowany?.id) {
+      continue; // Edytowany trening nie może podpowiadać samemu sobie
+    }
+
     const cwiczenie = trening.cwiczenia.find(
       (jedno) => uproscNazwe(jedno.nazwa) === szukana
     );
@@ -587,8 +597,9 @@ function odczytajFormularz() {
   });
 
   const trening = {
-    // Czas w milisekundach i losowa końcówka dają unikalny identyfikator
-    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    // Edytowany trening zachowuje swoje id. Dla nowego tworzymy je
+    // z czasu w milisekundach i losowej końcówki, żeby było unikalne.
+    id: edytowany?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     data: poleDaty.value,
     cwiczenia
   };
@@ -621,13 +632,32 @@ function obsluzZapis(zdarzenie) {
   }
 
   const treningi = wczytajTreningi();
-  treningi.push(trening);
+  if (edytowany) {
+    const miejsce = treningi.findIndex((zapisany) => zapisany.id === edytowany.id);
+    if (miejsce === -1) {
+      // Możliwe, gdy trening usunięto w drugiej karcie przeglądarki
+      bladFormularza.textContent = "Tego treningu nie ma już w historii, więc nie można go zmienić.";
+      bladFormularza.hidden = false;
+      return;
+    }
+    // Podmieniamy trening w tym samym miejscu listy
+    treningi[miejsce] = { ...treningi[miejsce], ...trening };
+  } else {
+    treningi.push(trening);
+  }
 
   if (!zapiszTreningi(treningi)) {
     bladFormularza.textContent =
       "Nie udało się zapisać treningu. Pamięć przeglądarki jest pełna lub zablokowana.";
     bladFormularza.hidden = false;
     return; // Formularz zostaje, więc wpisane dane nie przepadną
+  }
+
+  if (edytowany) {
+    zakonczEdycje(); // Szkic nowego treningu zostaje bez zmian
+    pokazWidok("historia");
+    pokazKomunikat("Zmiany zapisane.");
+    return;
   }
 
   wyczyscFormularz();
@@ -664,10 +694,10 @@ function obsluzCzyszczenie() {
    żeby przypadkowe zamknięcie strony nie skasowało wpisanych danych.
    ========================================================== */
 
-// Zapisuje formularz dokładnie tak, jak jest wypełniony.
+// Zwraca zawartość pól dokładnie taką, jaka jest wpisana.
 // Niczego tu nie sprawdzamy: wartości zostają tekstem, także puste i błędne.
-function zapiszSzkic() {
-  const szkic = {
+function odczytajPola() {
+  return {
     data: poleDaty.value,
     cwiczenia: [...listaCwiczen.children].map((karta) => ({
       nazwa: karta.querySelector(".nazwa").value,
@@ -677,9 +707,15 @@ function zapiszSzkic() {
       }))
     }))
   };
+}
+
+function zapiszSzkic() {
+  if (edytowany) {
+    return; // Szkic należy do nowego treningu, więc edycja go nie rusza
+  }
 
   try {
-    localStorage.setItem(KLUCZ_SZKICU, JSON.stringify(szkic));
+    localStorage.setItem(KLUCZ_SZKICU, JSON.stringify(odczytajPola()));
   } catch (blad) {
     // Brak szkicu nie przeszkadza w dalszym wypełnianiu formularza
     console.error("Nie udało się zapisać szkicu:", blad);
@@ -736,31 +772,33 @@ function wczytajSzkic() {
   return null;
 }
 
-// Wypełnia formularz danymi ze szkicu, jeśli szkic istnieje.
-function przywrocSzkic() {
-  const szkic = wczytajSzkic();
-  if (szkic === null) {
-    return;
-  }
-
-  poleDaty.value = szkic.data;
+// Wypełnia formularz danymi ze szkicu albo z edytowanego treningu.
+function wypelnijFormularz(dane) {
+  poleDaty.value = dane.data;
   listaCwiczen.replaceChildren();
 
-  for (const cwiczenie of szkic.cwiczenia) {
+  for (const cwiczenie of dane.cwiczenia) {
     const karta = dodajCwiczenie();
     karta.querySelector(".nazwa").value = cwiczenie.nazwa;
-    // Ta nazwa jest już sprawdzona, więc serie ze szkicu zostaną bez zmian
+    // Ta nazwa jest już sprawdzona, więc wczytane serie zostaną bez zmian
     karta.dataset.sprawdzonaNazwa = uproscNazwe(cwiczenie.nazwa);
 
-    // Nowa karta ma jedną pustą serię. Zastępujemy ją seriami ze szkicu.
+    // Nowa karta ma jedną pustą serię. Zastępujemy ją wczytanymi.
     karta.querySelector(".lista-serii").replaceChildren();
     for (const seria of cwiczenie.serie) {
       dodajSerie(karta, seria.ciezar, seria.powtorzenia);
     }
     pokazPodpowiedz(karta);
   }
+}
 
-  pokazKomunikat("Przywrócono niezapisany trening");
+// Przywraca szkic przy starcie aplikacji, jeśli istnieje.
+function przywrocSzkic() {
+  const szkic = wczytajSzkic();
+  if (szkic !== null) {
+    wypelnijFormularz(szkic);
+    pokazKomunikat("Przywrócono niezapisany trening");
+  }
 }
 
 
@@ -811,13 +849,21 @@ function utworzKarteTreningu(trening) {
     )
   );
 
+  const przyciskEdytuj = utworzElement("button", "przycisk-tekstowy", "Edytuj");
+  przyciskEdytuj.type = "button";
+  przyciskEdytuj.setAttribute("aria-label", `Edytuj trening: ${data}`);
+  przyciskEdytuj.addEventListener("click", () => rozpocznijEdycje(trening));
+
   const przyciskUsun = utworzElement("button", "przycisk-usun", "Usuń");
   przyciskUsun.type = "button";
   przyciskUsun.setAttribute("aria-label", `Usuń trening: ${data}`);
   przyciskUsun.addEventListener("click", () => usunTrening(trening.id, data));
 
+  const przyciski = utworzElement("div", "trening-przyciski");
+  przyciski.append(przyciskEdytuj, przyciskUsun);
+
   const gora = utworzElement("div", "trening-gora");
-  gora.append(opis, przyciskUsun);
+  gora.append(opis, przyciski);
   karta.append(gora);
 
   for (const cwiczenie of trening.cwiczenia) {
@@ -847,7 +893,81 @@ function usunTrening(id, data) {
 
 
 /* ==========================================================
-   10. KOPIA ZAPASOWA
+   10. EDYCJA TRENINGU
+   Edycja używa tego samego formularza co nowy trening. Na ten czas
+   odkładamy karty nowego treningu na bok, a potem kładziemy je z powrotem.
+   ========================================================== */
+
+// null oznacza, że nic nie edytujemy. Podczas edycji jest tu obiekt z:
+// id treningu, odłożonym nowym treningiem i początkową treścią pól.
+let edytowany = null;
+
+function rozpocznijEdycje(trening) {
+  ukryjBledy();
+  edytowany = {
+    id: trening.id,
+    odlozonaData: poleDaty.value,
+    odlozoneKarty: [...listaCwiczen.children],
+    poczatek: ""
+  };
+
+  // W polach formularza jest tekst, więc zamieniamy liczby na tekst
+  wypelnijFormularz({
+    data: trening.data,
+    cwiczenia: trening.cwiczenia.map((cwiczenie) => ({
+      nazwa: cwiczenie.nazwa,
+      serie: cwiczenie.serie.map((seria) => ({
+        ciezar: liczbaPoPolsku(seria.ciezar),
+        powtorzenia: String(seria.powtorzenia)
+      }))
+    }))
+  });
+  // Zapamiętujemy treść pól, żeby później sprawdzić, czy coś się zmieniło
+  edytowany.poczatek = JSON.stringify(odczytajPola());
+
+  ustawPrzyciskiFormularza();
+  pokazWidok("edycja");
+  window.scrollTo(0, 0);
+  tytulFormularza.focus();
+}
+
+// Kończy edycję i przywraca formularz nowego treningu.
+function zakonczEdycje() {
+  ukryjBledy();
+  poleDaty.value = edytowany.odlozonaData;
+  listaCwiczen.replaceChildren(...edytowany.odlozoneKarty);
+  edytowany = null;
+  ustawPrzyciskiFormularza();
+  window.scrollTo(0, 0);
+}
+
+// Dopasowuje tytuł i przyciski do trybu: nowy trening albo edycja.
+function ustawPrzyciskiFormularza() {
+  const czyEdycja = edytowany !== null;
+  tytulFormularza.textContent = czyEdycja ? "Edycja treningu" : "Nowy trening";
+  przyciskZapisz.textContent = czyEdycja ? "Zapisz zmiany" : "Zapisz trening";
+  przyciskWyczysc.hidden = czyEdycja;
+  przyciskAnuluj.hidden = !czyEdycja;
+}
+
+// Próbuje wyjść z edycji bez zapisu. Zwraca false, gdy chcesz w niej zostać.
+function porzucEdycje() {
+  if (edytowany === null) {
+    return true;
+  }
+
+  const czyZmieniono = JSON.stringify(odczytajPola()) !== edytowany.poczatek;
+  if (czyZmieniono && !confirm("Porzucić zmiany w tym treningu? Nie zostaną zapisane.")) {
+    return false;
+  }
+
+  zakonczEdycje();
+  return true;
+}
+
+
+/* ==========================================================
+   11. KOPIA ZAPASOWA
    Kopia to plik JSON z numerem wersji i listą treningów.
    Jeśli kiedyś zmienimy budowę pliku, zwiększymy numer wersji,
    a aplikacja będzie wiedziała, jak odczytać dany plik.
@@ -999,15 +1119,26 @@ async function wczytajKopie() {
 
 
 /* ==========================================================
-   11. START APLIKACJI
+   12. START APLIKACJI
    Łączymy przyciski z funkcjami i przygotowujemy formularz.
    ========================================================== */
 zakladkaNowy.addEventListener("click", () => {
+  if (!porzucEdycje()) {
+    return; // Zostajemy w edycji
+  }
   pokazWidok("nowy");
   // Historia mogła się zmienić, więc odświeżamy podpowiedzi
   [...listaCwiczen.children].forEach(pokazPodpowiedz);
 });
-zakladkaHistoria.addEventListener("click", () => pokazWidok("historia"));
+
+// Zakładka Historia i przycisk "Anuluj" robią to samo: wychodzą z edycji
+function przejdzDoHistorii() {
+  if (porzucEdycje()) {
+    pokazWidok("historia");
+  }
+}
+zakladkaHistoria.addEventListener("click", przejdzDoHistorii);
+przyciskAnuluj.addEventListener("click", przejdzDoHistorii);
 
 document.getElementById("pobierz-kopie").addEventListener("click", pobierzKopie);
 document.getElementById("wczytaj-kopie").addEventListener("click", () => polePliku.click());
@@ -1017,7 +1148,7 @@ document.getElementById("dodaj-cwiczenie").addEventListener("click", () => {
   dodajCwiczenie().querySelector(".nazwa").focus();
   zapiszSzkic();
 });
-document.getElementById("wyczysc-formularz").addEventListener("click", obsluzCzyszczenie);
+przyciskWyczysc.addEventListener("click", obsluzCzyszczenie);
 formularz.addEventListener("submit", obsluzZapis);
 
 // Zdarzenie "input" z każdego pola dociera też do całego formularza,

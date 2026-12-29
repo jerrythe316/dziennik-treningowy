@@ -25,9 +25,10 @@
     <!-- Krótkie komunikaty, np. "Trening zapisany" -->
     <p id="komunikat" class="komunikat" role="status" hidden></p>
 
-    <!-- WIDOK 1: formularz nowego treningu -->
+    <!-- WIDOK 1: formularz nowego treningu, używany też do edycji -->
     <section id="widok-nowy">
-      <h2>Nowy trening</h2>
+      <!-- "tabindex" pozwala app.js przenieść tu kursor po otwarciu edycji -->
+      <h2 id="tytul-formularza" tabindex="-1">Nowy trening</h2>
 
       <!-- "novalidate" wyłącza dymki przeglądarki, bo dane sprawdza app.js -->
       <form id="formularz" novalidate autocomplete="off">
@@ -49,7 +50,13 @@
           <button type="button" id="wyczysc-formularz" class="przycisk przycisk-drugorzedny">
             Wyczyść formularz
           </button>
-          <button type="submit" class="przycisk przycisk-glowny">Zapisz trening</button>
+          <!-- Podczas edycji ten przycisk zastępuje "Wyczyść formularz" -->
+          <button type="button" id="anuluj-edycje" class="przycisk przycisk-drugorzedny" hidden>
+            Anuluj
+          </button>
+          <button type="submit" id="zapisz-formularz" class="przycisk przycisk-glowny">
+            Zapisz trening
+          </button>
         </div>
       </form>
     </section>

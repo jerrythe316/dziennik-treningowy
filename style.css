@@ -364,6 +364,20 @@ input[aria-invalid="true"] {
   gap: 12px;
 }
 
+.trening-przyciski {
+  display: flex;
+  flex-shrink: 0; /* długa data nie ściśnie przycisków */
+}
+
+.trening-przyciski .przycisk-tekstowy {
+  margin-top: 0;
+}
+
+/* Tytuł dostaje kursor tylko z app.js, więc nie potrzebuje obwódki */
+#tytul-formularza:focus {
+  outline: none;
+}
+
 .podsumowanie {
   margin: 0;
   color: var(--tekst-slabszy);
